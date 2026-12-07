@@ -21,8 +21,8 @@ export const JobCreatedToast = () => {
   return (
     <ToastMessage
       type="success"
-      message="Job Created"
+      message="Job created"
       id={`job-created-${id}`}
-    ></ToastMessage>
+    />
   );
 };
