@@ -2,6 +2,7 @@ import { z } from "zod";
 import { APPLICATION_STATUSES } from "./types";
 
 const MAX_TEXT_LENGTH = 100;
+const MAX_NOTES_LENGTH = 2000;
 
 const requiredText = (label: string) =>
   z
@@ -22,6 +23,10 @@ export const JobInputSchema = z.object({
   notes: z
     .string("Invalid notes")
     .trim()
+    .max(
+      MAX_NOTES_LENGTH,
+      `Notes must be ${MAX_NOTES_LENGTH} characters or fewer`,
+    )
     .default("")
     .transform((value) => value || null),
 });
