@@ -23,13 +23,4 @@ export interface Interview {
   done: boolean;
 }
 
-export type JobInput = Pick<
-  JobApplication,
-  "company" | "role" | "status" | "notes"
->;
-
 export type CreatedJob = Pick<JobApplication, "id">;
-
-export const isValidStatus = (value: unknown): value is ApplicationStatus => {
-  return APPLICATION_STATUSES.includes(value as ApplicationStatus);
-};

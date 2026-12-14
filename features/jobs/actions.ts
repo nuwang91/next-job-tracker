@@ -2,8 +2,10 @@
 
 import { pool } from "@/lib/db";
 import { updateTag } from "next/cache";
-import { CreatedJob, isValidStatus, JobInput } from "./types";
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { JobIdSchema, JobInputSchema, type JobInput } from "./schemas";
+import type { CreatedJob } from "./types";
 
 type JobFormState =
   | {
@@ -18,20 +20,17 @@ type JobFormState =
     }
   | { error: null };
 
-export async function deleteJob(formData: FormData) {
-  const id = formData.get("id");
+const toText = (value: FormDataEntryValue | undefined) =>
+  typeof value === "string" ? value : "";
 
-  if (id == null || id === "") {
+export async function deleteJob(formData: FormData) {
+  const result = JobIdSchema.safeParse(formData.get("id"));
+
+  if (!result.success) {
     throw new Error("Invalid Job ID");
   }
 
-  const jobId = Number(id);
-
-  if (!Number.isInteger(jobId)) {
-    throw new Error("Job ID must be an integer");
-  }
-
-  await pool.query("delete from jobs j WHERE j.id = $1;", [jobId]);
+  await pool.query("delete from jobs j WHERE j.id = $1;", [result.data]);
 
   updateTag("jobs");
 }
@@ -41,55 +40,35 @@ export async function createJob(
   formData: FormData,
 ): Promise<JobFormState> {
   let job: CreatedJob;
-  const company = formData.get("company");
-  const role = formData.get("role");
-  const status = formData.get("status");
-  const notes = formData.get("notes") || null;
+  const input = Object.fromEntries(formData);
+  const result = JobInputSchema.safeParse(input);
 
-  const jobFormFieldValidationError: JobFormState = {
-    error: {
-      type: "validation",
-      fields: {},
-      values: {
-        company: String(company),
-        role: String(role),
-        notes: typeof notes === "string" ? notes : "",
-        status: isValidStatus(status) ? status : "applied",
+  if (!result.success) {
+    const { fieldErrors } = z.flattenError(result.error);
+
+    return {
+      error: {
+        type: "validation",
+        fields: {
+          company: fieldErrors.company?.[0],
+          role: fieldErrors.role?.[0],
+          status: fieldErrors.status?.[0],
+          notes: fieldErrors.notes?.[0],
+        },
+        // Send back what was typed, untrimmed, so the form can refill itself
+        values: {
+          company: toText(input.company),
+          role: toText(input.role),
+          status: JobInputSchema.shape.status
+            .catch("applied")
+            .parse(input.status),
+          notes: toText(input.notes),
+        },
       },
-    },
-  };
-
-  if (!company || typeof company !== "string" || company.trim() === "") {
-    jobFormFieldValidationError.error.fields = {
-      ...jobFormFieldValidationError.error.fields,
-      company: "Company is required",
     };
   }
 
-  if (!role || typeof role !== "string" || role.trim() === "") {
-    jobFormFieldValidationError.error.fields = {
-      ...jobFormFieldValidationError.error.fields,
-      role: "Role is required",
-    };
-  }
-
-  if (!isValidStatus(status)) {
-    jobFormFieldValidationError.error.fields = {
-      ...jobFormFieldValidationError.error.fields,
-      status: "Invalid Status",
-    };
-  }
-
-  if (notes && typeof notes !== "string") {
-    jobFormFieldValidationError.error.fields = {
-      ...jobFormFieldValidationError.error.fields,
-      notes: "Invalid notes",
-    };
-  }
-
-  if (Object.keys(jobFormFieldValidationError.error.fields).length > 0) {
-    return jobFormFieldValidationError;
-  }
+  const { company, role, status, notes } = result.data;
 
   try {
     const { rows } = await pool.query<CreatedJob>(

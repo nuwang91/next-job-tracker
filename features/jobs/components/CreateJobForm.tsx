@@ -1,7 +1,8 @@
 "use client";
 
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { APPLICATION_STATUSES, ApplicationStatus, JobInput } from "../types";
+import { APPLICATION_STATUSES, ApplicationStatus } from "../types";
+import type { JobInput } from "../schemas";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
